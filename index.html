@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Atelier des molécules</title>
+<meta name="description" content="Jeu de construction chimique en 3D, en français. On ajoute des atomes du tableau périodique, la page montre électron par électron comment chaque liaison se forme et ce qui reste, puis explique la molécule et sa formation dans la vraie vie. Plein écran, catalogue de 160 molécules repliable, recherche dans PubChem quand la page peut le joindre. Aussi : constructeur de molécules, simulateur de chimie, molecule builder.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section id="scene" aria-label="Scène 3D">
+    <canvas id="toile" role="img" aria-label="Molécule en 3D. Glisse pour tourner, touche un atome pour le retirer."></canvas>
+    <header>
+      <h1>Atelier des molécules</h1>
+      <p id="formule" class="formule"></p>
+      <p id="nom" aria-live="polite"></p>
+      <p id="resume"></p>
+    </header>
+    <div id="isomeres" role="group" aria-label="Autres arrangements des mêmes atomes"></div>
+    <div id="bas">
+    <div id="choisi" role="group" aria-label="Atome choisi" hidden></div>
+    <div id="outils">
+      <button id="cristal" hidden aria-label="Voir le cristal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></svg><span class="long">Voir le cristal</span><span class="court" aria-hidden="true">Cristal</span></button>
+      <button id="plein" aria-label="Plein écran"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="long">Plein écran</span><span class="court" aria-hidden="true">Agrandir</span></button>
+      <button id="reserve" aria-label="Cacher les atomes autour"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><circle cx="4" cy="6" r="2"/><circle cx="20" cy="7" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="18" r="2"/></svg><span class="long">Cacher les atomes autour</span><span class="court" aria-hidden="true">Autour</span></button>
+      <button id="etiquettes" aria-pressed="true" aria-label="Symboles"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19L9 5l6 14M5 14h8M18 10v9M15 13h6"/></svg><span class="long">Symboles</span><span class="court" aria-hidden="true">Symboles</span></button>
+      <button id="annuler" aria-label="Annuler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L3 10l5 5M3 10h11a6 6 0 010 12h-3"/></svg><span class="long">Annuler</span><span class="court" aria-hidden="true">Annuler</span></button>
+      <button id="vider" aria-label="Vider"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg><span class="long">Vider</span><span class="court" aria-hidden="true">Vider</span></button>
+    </div>
+    </div>
+    <p id="sans3d" hidden>La 3D n'a pas pu démarrer sur cet appareil. Tu peux quand même construire et lire les fiches.</p>
+  </section>
+
+  <div id="cote">
+    <section id="defi" aria-label="Mode défi">
+      <div class="tete"><b id="defi-score"></b><button id="defi-lancer">Lancer un défi</button></div>
+      <div id="defi-jeu" hidden aria-live="polite"></div>
+    </section>
+    <section id="compo" aria-label="Composition">
+      <form id="cherche" role="search">
+        <label for="q">Chercher un nom, une formule ou un numéro PubChem (CID ou SID)</label>
+        <div><input id="q" type="search" autocomplete="off" placeholder="sel, caféine, Fe2O3, CID 2244…"><button>Créer</button></div>
+        <div id="trouve"></div>
+      </form>
+      <button id="voyant" type="button" data-etat="attente">Connexion à PubChem…</button>
+      <div id="pas"></div>
+      <p class="note">Touche un atome de la molécule pour choisir où accrocher le suivant.</p>
+      <h2>Et si tu ajoutais…</h2>
+      <div id="idees" class="scroll"></div>
+    </section>
+    <section id="fiche" aria-label="Explication"></section>
+    <section id="liaisons" aria-label="Comment les liaisons se forment"></section>
+  </div>
+  <button id="reduire" aria-expanded="true" aria-controls="liaisons">Réduire l'explication</button>
+</main>
+
+<section id="tableau" aria-label="Tableau périodique">
+  <div class="large">
+    <div class="tete"><h2>Tableau périodique</h2>
+      <label for="propriete">Afficher <select id="propriete"></select></label></div>
+    <div class="scroll"><div id="grille"></div></div>
+    <div id="familles"></div>
+    <p class="note" id="source-tableau"></p>
+  </div>
+</section>
+
+<section id="explorer" aria-label="Explorer PubChem">
+  <div class="large">
+    <h2>Explorer tout PubChem</h2>
+    <p>Parcours la base entière ou cherche dedans. Touche une ligne pour construire la molécule.</p>
+    <form id="ex-form">
+      <label for="ex-mode">Chercher par<select id="ex-mode">
+        <option value="cid">Composés, à partir du CID</option><option value="sid">Substances, à partir du SID</option>
+        <option value="mot">Mot dans le nom (en anglais)</option><option value="formule">Formule</option>
+        <option value="smiles">Structure (SMILES)</option><option value="inchikey">InChIKey</option><option value="proche">Molécules proches d'un CID</option></select></label>
+      <label for="ex-q">Valeur<input id="ex-q" autocomplete="off" value="1"></label>
+      <button>Chercher</button><button type="button" id="ex-hasard">Au hasard</button>
+    </form>
+    <p id="ex-etat" role="status">Lance une recherche pour interroger PubChem.</p>
+    <div id="ex-liste"></div>
+    <div class="nav"><button id="ex-avant" disabled>Page précédente</button><button id="ex-apres" disabled>Page suivante</button></div>
+  </div>
+</section>
+
+<section id="miennes" aria-label="Mes molécules">
+  <div class="large">
+    <h2>Mes molécules</h2>
+    <p id="mien-aide"></p>
+    <div id="mien-liste"></div>
+    <div id="comparer"></div>
+  </div>
+</section>
+
+<section id="catalogue">
+  <div class="large">
+    <div class="tete"><h2>Le catalogue</h2><button id="replier" aria-expanded="true" aria-controls="rubriques">Cacher le catalogue</button></div>
+    <p><b id="score"></b> Touche un nom pour construire la molécule.</p>
+    <div id="rubriques"></div>
+    <p class="note">Les formes 3D du catalogue sont calculées par l'appli à partir des règles de répulsion entre électrons. Elles sont simplifiées : couleurs conventionnelles, tailles réduites. Les réactions indiquées résument le principe, pas un mode d'emploi.</p>
+  </div>
+</section>
+<div id="message" role="status"></div>
+
+<script type="module">import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js'; window.THREE = THREE;</script>
+<script defer src="data.js"></script>
+<script defer src="moteur.js"></script>
+<script defer src="scene.js"></script>
+<script defer src="tableau.js"></script>
+<script defer src="pubchem.js"></script>
+<script defer src="app.js"></script>
+</body>
+</html>
