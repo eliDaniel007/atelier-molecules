@@ -29,6 +29,9 @@ const S = n => C.CAT.find(x => x.n === n), nom = st => C.reconnaitre(st).n;
   if (C.empreinte(S('Butane').st) === C.empreinte(S('Isobutane').st) || C.empreinte(S('Glucose').st) === C.empreinte(S('Fructose').st)) err('empreintes');
   if (C.compte(C.oter(S('Éthanol').st, 2)).C !== 2) err('retrait');
 }
+for (const x of C.CAT) { const t = C.coder(x.st), d = C.decoder(t, 200); if (x.st.at.length < 2) continue; if (!/^[A-Za-z0-9-]+$/.test(t)) err('lien ' + t); // aller-retour, sauf les composés en plusieurs morceaux
+  if (d ? C.empreinte(d) !== C.empreinte(x.st) || C.cle(C.compte(d)) !== C.cle(C.compte(x.st)) || C.coder(d) !== t : !/^(?:.*\.)/.test(x.smi || '.')) err(`lien ${x.n} ${t}`); }
+for (const t of ['', 'C', 'C-C', 'Xx-C-0s1', 'C-C-0s0', 'C-C-0s5', 'C-C-0s1-1s0', 'C99-C99-C99-0s1-1s2', '0s1-C-C']) if (C.decoder(t, 200)) err('lien faux accepté : ' + t);
 let ions = 0; for (const [k, l] of C.IONS) for (const x of l) { ions++; const st = C.structureIon(x.ion); if (C.cle(C.compte(st)) !== k) err('ion ' + x.F); equilibre(C.reaction(x), x.n); }
 pire.sort((a, b) => b[0] - a[0]);
 console.log(C.CAT.length, 'au catalogue,', ions, 'composés ioniques,', ko, 'erreur(s) ; plus lent', lent, 'ms');

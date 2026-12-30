@@ -455,13 +455,32 @@ const Chimie = (() => {
     if (!r.li.length) return r; const g = +Object.keys(t).sort((a, b) => t[b] - t[a])[0]; return garder(r, k => rac(k) === g).st;
   }
   function hydrogener(st0) { const st = copie(st0); st0.at.forEach((a, i) => { if (estMetal(a.e) || a.e === 'H') return; let k = places(st, i); while (k-- > 0) { st.at.push({ e: 'H', q: 0 }); st.li.push({ a: i, b: st.at.length - 1, o: 1, ion: false }); } }); return st; }
+  // structure <-> texte court pour les liens : C3-C2-O1-0s1-1s2 (atomes et leurs hydrogènes, puis liaisons s, d, t ; i = ionique ; P, M = charge)
+  function coder(st) {
+    const v = st.at.map(() => []); st.li.forEach(l => { v[l.a].push([l.b, l]); v[l.b].push([l.a, l]); });
+    const cache = st.at.map((a, i) => a.e === 'H' && !a.q && v[i].length === 1 && !v[i][0][1].ion && v[i][0][1].o === 1 && st.at[v[i][0][0]].e !== 'H'), m = new Map(); st.at.forEach((_, i) => cache[i] || m.set(i, m.size));
+    return [...st.at.flatMap((a, i) => cache[i] ? [] : [a.e + (v[i].filter(([j]) => cache[j]).length || '') + (a.q > 0 ? 'P' + a.q : a.q < 0 ? 'M' + -a.q : '')]), ...st.li.filter(l => !cache[l.a] && !cache[l.b]).map(l => m.get(l.a) + 'sdt'[l.o - 1] + m.get(l.b) + (l.ion ? 'i' + (l.n || 1) : ''))].join('-');
+  }
+  function decoder(t, max) {                // null si le texte ne décrit pas une structure correcte
+    const at = [], li = [], nh = [], vu = new Set(); let r;
+    for (const x of t.split('-')) {
+      if (r = /^([A-Z][a-z]?)(\d{0,2})(?:([PM])([1-9]))?$/.exec(x)) { if (!EL[r[1]] || li.length) return null; at.push({ e: r[1], q: r[3] ? (r[3] === 'P' ? 1 : -1) * r[4] : 0 }); nh.push(+r[2]); }
+      else if (r = /^(\d{1,3})([sdt])(\d{1,3})(?:i([1-9]))?$/.exec(x)) { const a = +r[1], b = +r[3], k = Math.min(a, b) + '.' + Math.max(a, b); if (a === b || !at[a] || !at[b] || vu.has(k)) return null; vu.add(k); li.push({ a, b, o: 'sdt'.indexOf(r[2]) + 1, ion: !!r[4], ...(r[4] ? { n: +r[4] } : {}) }); }
+      else return null;
+      if (at.length > max) return null;
+    }
+    nh.forEach((n, i) => { while (n-- > 0 && at.length <= max) { at.push({ e: 'H', q: 0 }); li.push({ a: i, b: at.length - 1, o: 1, ion: false }); } });
+    if (at.length < 2 || at.length > max) return null;
+    const vus = new Set([0]), pile = [0]; while (pile.length) { const i = pile.pop(); li.forEach(l => { const j = l.a === i ? l.b : l.b === i ? l.a : -1; if (j >= 0 && !vus.has(j)) { vus.add(j); pile.push(j); } }); }
+    return vus.size === at.length ? { at, li } : null;
+  }
   // donne son nom à une structure construite à la main
   function reconnaitre(st, autres = []) {
     const c = compte(st), k = cle(c), m = empreinte(st), l = chercher(c); if (st.at.length < 2) return { ...l[0], perso: true, c };
     const x = [...l.filter(x => x.type !== 'libre'), ...autres].find(x => { try { return empreinte(x.st || structure(x.smi)) === m; } catch { return false; } });
     if (x) return { ...x, st, perso: true };
     const libre = st.at.reduce((t, a, i) => t + places(st, i), 0);
-    return { type: 'libre', genre: libre ? 'incomplet' : 'possible', F: brute(c), n: FRAGMENTS[k] && libre ? FRAGMENTS[k] : 'Ma molécule : ' + noms(ordre(c)), st, c, libre, perso: true };
+    return { type: 'libre', genre: libre ? 'incomplet' : 'possible', F: brute(c), n: FRAGMENTS[k] && libre ? FRAGMENTS[k] : 'Ma molécule, faite ' + noms(ordre(c)), st, c, libre, perso: true };
   }
   // Cristaux de type sel gemme (alternance parfaite dans les trois directions)
   const ROCHE = new Set('LiF LiCl LiBr LiI NaF NaCl NaBr NaI KF KCl KBr KI RbF RbCl RbBr RbI AgF AgCl AgBr MgO CaO SrO BaO MgS CaS PbS NiO MnO CoO'.split(' '));
@@ -482,6 +501,6 @@ const Chimie = (() => {
     if ([78, 79].includes(z)) bouge(6, 5); if ([57, 58, 64].includes(z)) bouge(4, 5); if ([89, 91, 92, 93, 96].includes(z)) bouge(5, 6); if (z === 90) bouge(5, 6, 2); if (z === 103) { /* 7p1 : même couche */ }
     return c.filter(x => x);
   }
-  return { EL, LISTE, CAT, IONS, lire, ordre, cle, brute, total, masse, structure, compte, structureIon, chercher, suggestions, geometrie, forme, liaison, cristal, couches, estMetal, reaction, recit, portrait, empreinte, places, copie, greffer, oter, hydrogener, reconnaitre, valence, orienter };
+  return { EL, LISTE, CAT, IONS, lire, ordre, cle, brute, total, masse, structure, compte, structureIon, chercher, suggestions, geometrie, forme, liaison, cristal, couches, estMetal, reaction, recit, portrait, empreinte, places, copie, coder, decoder, greffer, oter, hydrogener, reconnaitre, valence, orienter };
 })();
 if (typeof module !== 'undefined') module.exports = Chimie;

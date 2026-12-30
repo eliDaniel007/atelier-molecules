@@ -69,14 +69,15 @@
 
   const etat = () => ({ c, a: ancre(rep[choix]), st: rep[choix]?.perso && rep[choix].st.at.length > 1 ? C.copie(rep[choix].st) : undefined, choix: rep[choix]?.type === 'pubchem' ? 0 : choix, cid: rep[choix]?.type === 'pubchem' ? rep[choix].cid : undefined });
 
-  // ---------- Un lien par molécule : #cid-2244, #mol-eau ou #f-C2H7N ----------
+  // ---------- Un lien par molécule : #cid-2244, #mol-eau, #f-C2H7N, ou #s-… pour une structure faite à la main ----------
   const court = x => plat(x.n).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  const ancre = x => !x ? '' : x.type === 'pubchem' ? `cid-${x.cid}` : x.type === 'catalogue' ? `mol-${court(x)}` : `f-${C.brute(c)}`;
+  const ancre = x => !x ? '' : x.type === 'pubchem' ? `cid-${x.cid}` : x.type === 'catalogue' ? `mol-${court(x)}` : x.perso && x.st.at.length > 1 ? `s-${C.coder(x.st)}` : `f-${C.brute(c)}`;
   function adresse(x) { const a = ancre(x); if (a && location.hash.slice(1) !== a) try { history.replaceState(null, '', '#' + a); } catch { /* aperçu sans adresse */ } }
   function lireAdresse() {                  // vrai si l'adresse désigne une molécule
-    const m = /^#(cid|mol|f)-([A-Za-z0-9-]+)$/.exec(location.hash); if (!m) return false;
+    const m = /^#(cid|mol|f|s)-([A-Za-z0-9-]+)$/.exec(location.hash); if (!m) return false;
     if (m[1] === 'cid' && /^\d+$/.test(m[2])) { if (!C.total(c)) changer({ H: 2, O: 1 }, 0, false); ouvrirPub(() => PubChem.cid(+m[2])); return true; }
     if (m[1] === 'mol') { const x = C.CAT.find(y => court(y) === m[2]); if (x) { ouvrir(x.id); return true; } }
+    if (m[1] === 's') { const st = C.decoder(m[2], MAX); if (st) { poser(st); return true; } }
     if (m[1] === 'f') { const k = C.lire(m[2]); if (k && C.total(k) && C.total(k) <= 200) { changer(k, 0, true, C.chercher(k)); return true; } }
     return false;
   }
@@ -174,6 +175,8 @@
     const pas = C.recit(x.st);
     if (!pas.length) { $('resume').textContent = 'Les électrons circulent entre tous les atomes.'; z.innerHTML = `${titre}<p>Ces atomes de métal ne forment pas de paires. Chacun libère des électrons, qui circulent dans tout le bloc et le tiennent ensemble : c'est la liaison métallique.</p>`; return; }
     const i = etape < 0 || etape >= pas.length ? pas.length - 1 : etape, fin = i === pas.length - 1, p = fin ? { ...pas[i], F: x.F } : pas[i], der = pas[pas.length - 1];
+    // un assemblage incomplet : même compte que la fiche, métaux compris
+    if (x.genre === 'incomplet' && der.reste) der.reste = x.st.at.map((a, i) => ({ e: a.e, n: C.places(x.st, i) })).filter(r => r.n);
     $('resume').textContent = der.seul === undefined ? resteT(der, true) : '';
     const nav = `<div class="nav"><button data-sens="a" data-k="${i - 1}" ${i ? '' : 'disabled'}>Étape précédente</button><span>${i + 1} sur ${pas.length}</span><button data-sens="s" data-k="${i + 1}" ${fin ? 'disabled' : ''}>Étape suivante</button></div>`;
     if (p.seul !== undefined) { z.innerHTML = `${titre}<p>${p.e} rejoint l'ensemble sans former de liaison : il reste à côté des autres, comme un ion dans un sel ou un gaz noble.</p>${nav}`; return; }
