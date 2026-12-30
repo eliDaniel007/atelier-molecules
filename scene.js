@@ -156,12 +156,15 @@ const Scene3D = (() => {
     if (anim < 1) { anim = Math.min(1, anim + dt / .9); image(anim); }
     if (!doigts.size) { if (Math.abs(vx) + Math.abs(vy) > .05) { tourner(vx, vy); vx *= .94; vy *= .94; } else if (vif) tourner(dt * 32, 0); }
     ech += (cible * zoom - ech) * (vif ? Math.min(1, dt * 5) : 1); mol.scale.setScalar(ech); mol.position.x = 0;
-    flot.forEach(g => { const u = g.userData; g.position.set(u.x + Math.sin(T * .7 + u.ph) * .12, u.y + Math.sin(T + u.ph * 2) * .18, 0); u.l.position.copy(cam.position).sub(g.position).setLength(u.r * 1.05); });
+    // le symbole est à plat face à l'écran : on l'avance assez pour qu'il ne coupe pas la bille, même au bord de l'image
+    const arriere = cam.getWorldDirection(V(0, 0, 0)).negate(), devant = (l, d, ax, r) => { l.position.copy(d); l.position.setLength(r / Math.max(.5, l.position.dot(ax) / l.position.length())); };
+    flot.forEach(g => { const u = g.userData; g.position.set(u.x + Math.sin(T * .7 + u.ph) * .12, u.y + Math.sin(T + u.ph * 2) * .18, 0); devant(u.l, cam.position.clone().sub(g.position), arriere, u.r * 1.05); });
     deco.children.forEach((m, i) => m.position.y = m.userData.y + Math.sin(T * .3 + i) * .8);
     placerElectrons(dt);
     if (couches) couches.children.forEach(g => g.rotation.z = T * g.userData.v);
     mol.updateMatrixWorld(); const oeil = mol.worldToLocal(cam.position.clone());
-    [...atomes, ...partants].forEach(g => { g.userData.l.visible = voirNoms; g.userData.l.position.copy(oeil).sub(g.position).setLength(g.userData.r * 1.04); });
+    const axe = arriere.applyQuaternion(mol.quaternion.clone().invert());
+    [...atomes, ...partants].forEach(g => { g.userData.l.visible = voirNoms; devant(g.userData.l, oeil.clone().sub(g.position), axe, g.userData.r * 1.04); });
     rendu.render(sc, cam);
   }
   requestAnimationFrame(boucle);
